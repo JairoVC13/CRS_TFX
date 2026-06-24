@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Control de material — Core</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green-800: #27500A; --green-700: #3B6D11; --green-600: #639922;
+    --green-200: #C0DD97; --green-100: #EAF3DE;
+    --amber-700: #854F0B; --amber-600: #BA7517; --amber-100: #FAEEDA;
+    --red-700: #791F1F; --red-600: #A32D2D; --red-100: #FCEBEB;
+    --blue-800: #0C447C; --blue-100: #E6F1FB;
+    --s1: #0d0d0d; --s2: #161616; --s3: #1e1e1e;
+    --border: rgba(99,153,34,0.25); --border-s: rgba(99,153,34,0.5);
+    --tp: #e8f5e0; --ts: #8aab6a; --tm: #4a5a3a;
+    --r1: 8px; --r2: 12px; --r3: 16px;
+  }
+  html,body { background:var(--s1); color:var(--tp); font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; font-size:16px; line-height:1.5; min-height:100vh; }
+  .app { max-width:420px; margin:0 auto; padding:16px 14px 40px; }
+
+  /* TOPBAR */
+  .topbar { background:var(--s2); border:0.5px solid var(--border-s); border-radius:var(--r3); padding:14px 16px; margin-bottom:12px; display:flex; align-items:center; gap:10px; }
+  .top-icon { width:40px; height:40px; border-radius:var(--r1); background:#1a2e1a; border:1px solid var(--green-700); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .top-icon svg { width:22px; height:22px; stroke:var(--green-600); fill:none; stroke-width:1.8; }
+  .top-text h1 { font-size:15px; font-weight:500; color:var(--tp); }
+  .top-text p { font-size:11px; color:var(--green-600); margin-top:1px; }
+  .top-right { margin-left:auto; display:flex; align-items:center; gap:5px; }
+  .conn-dot { width:7px; height:7px; border-radius:50%; background:var(--green-600); flex-shrink:0; transition:background .3s; }
+  .conn-dot.off { background:var(--red-600); }
+  .conn-label { font-size:11px; color:var(--green-600); font-weight:500; }
+  .conn-label.off { color:var(--red-600); }
+
+  /* METRICS */
+  .metrics { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }
+  .met { background:var(--s2); border-radius:var(--r1); padding:12px 14px; border:0.5px solid var(--border); border-left:3px solid var(--green-700); }
+  .met.amber { border-left-color:var(--amber-600); }
+  .met.green { border-left-color:var(--green-600); }
+  .met.red { border-left-color:var(--red-600); }
+  .met-lbl { font-size:10px; color:var(--green-600); margin-bottom:4px; display:flex; align-items:center; gap:4px; text-transform:uppercase; letter-spacing:.4px; font-weight:500; }
+  .met.amber .met-lbl { color:var(--amber-600); }
+  .met.red .met-lbl { color:var(--red-600); }
+  .met-lbl svg { width:13px; height:13px; stroke:currentColor; fill:none; stroke-width:2; }
+  .met-val { font-size:26px; font-weight:500; color:var(--tp); }
+  .met-sub { font-size:10px; color:var(--tm); margin-top:2px; }
+
+  /* TABS */
+  .tabs { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:12px; }
+  .tab-btn { background:var(--s2); border:0.5px solid var(--border); border-radius:var(--r1); padding:10px 8px; font-size:13px; font-weight:500; color:var(--tm); cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+  .tab-btn svg { width:15px; height:15px; stroke:currentColor; fill:none; stroke-width:2; }
+  .tab-btn.active { background:#1a2e1a; border-color:var(--green-700); color:var(--green-200); }
+  .tab-btn.consume-tab.active { background:#2a1a0a; border-color:var(--amber-600); color:#FAEEDA; }
+
+  /* CARD */
+  .card { background:var(--s2); border:0.5px solid var(--border-s); border-radius:var(--r3); padding:16px; margin-bottom:12px; }
+  .card.hidden { display:none; }
+  .card-head { display:flex; align-items:center; gap:8px; margin-bottom:16px; padding-bottom:12px; border-bottom:0.5px solid var(--border); }
+  .card-head svg { width:18px; height:18px; stroke:var(--green-700); fill:none; stroke-width:1.8; flex-shrink:0; }
+  .card-head.amber svg { stroke:var(--amber-600); }
+  .card-head span { font-size:14px; font-weight:500; color:var(--tp); }
+  .head-accent { width:3px; height:18px; background:var(--green-600); border-radius:2px; flex-shrink:0; }
+  .head-accent.amber { background:var(--amber-600); }
+
+  /* FORM */
+  .fg { margin-bottom:11px; }
+  .fg label { display:block; font-size:10px; font-weight:500; color:var(--green-600); margin-bottom:6px; text-transform:uppercase; letter-spacing:.5px; }
+  .fg label.amber { color:var(--amber-600); }
+  .fg input, .fg select { width:100%; font-size:14px; background:var(--s3); border:0.5px solid var(--border-s); border-radius:var(--r1); padding:11px 13px; color:var(--tp); appearance:none; -webkit-appearance:none; outline:none; transition:border-color .2s; }
+  .fg input::placeholder { color:var(--tm); }
+  .fg input:focus { border-color:var(--green-600); }
+  .fg input.af:focus { border-color:var(--amber-600); }
+  .fg select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23639922' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; background-color:var(--s3); padding-right:32px; }
+  .fg select.amber-sel { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23BA7517' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+  .fg select option { background:var(--s2); color:var(--tp); }
+  .fr { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+
+  /* ESTADO */
+  .estado-row { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }
+  .est-btn { border:1.5px solid var(--border-s); border-radius:var(--r1); padding:13px 8px; font-size:14px; font-weight:500; cursor:pointer; background:var(--s3); color:var(--tm); display:flex; align-items:center; justify-content:center; gap:6px; transition:all .15s; }
+  .est-btn svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; }
+  .est-btn.nuevo.active { background:var(--green-100); border-color:var(--green-700); color:var(--green-800); }
+  .est-btn.segunda.active { background:var(--amber-100); border-color:var(--amber-600); color:var(--amber-700); }
+
+  /* HINT */
+  .hint { font-size:11px; color:var(--tm); margin-top:5px; display:flex; align-items:center; gap:4px; }
+  .hint svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; flex-shrink:0; }
+
+  /* CONSUME INFO */
+  .consume-info { background:var(--s3); border:0.5px solid rgba(186,117,23,0.4); border-radius:var(--r1); padding:12px 14px; margin-bottom:11px; display:none; }
+  .consume-info.show { display:block; }
+  .ci-row { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px; }
+  .ci-item { font-size:12px; color:var(--tm); }
+  .ci-item span { font-weight:500; color:var(--amber-600); }
+  .stock-bar-wrap { }
+  .stock-bar-label { display:flex; justify-content:space-between; font-size:10px; color:var(--tm); margin-bottom:4px; }
+  .stock-bar { height:5px; background:var(--s2); border-radius:3px; overflow:hidden; }
+  .stock-bar-fill { height:100%; background:var(--amber-600); border-radius:3px; transition:width .4s; }
+
+  /* BUTTONS */
+  .btn-save { width:100%; background:#1a3a1a; border:1.5px solid var(--green-700); color:var(--green-200); padding:14px; border-radius:var(--r1); font-size:14px; font-weight:500; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; letter-spacing:.3px; transition:background .15s; }
+  .btn-save svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; }
+  .btn-save:hover { background:var(--green-800); }
+  .btn-save:disabled { opacity:.4; cursor:not-allowed; }
+  .btn-save.amber { background:#2a1a0a; border-color:var(--amber-600); color:var(--amber-100); }
+  .btn-save.amber:hover { background:var(--amber-700); }
+
+  /* TOAST */
+  .toast { border-radius:var(--r1); padding:9px 12px; font-size:12px; display:flex; align-items:center; gap:6px; opacity:0; transition:opacity .3s; margin-top:10px; min-height:34px; border:0.5px solid transparent; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .toast svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2; flex-shrink:0; }
+  .toast.ok { background:var(--green-100); color:var(--green-800); border-color:var(--green-700); }
+  .toast.err { background:var(--red-100); color:var(--red-700); border-color:var(--red-600); }
+  .toast.warn { background:var(--amber-100); color:var(--amber-700); border-color:var(--amber-600); }
+
+  /* FILTERS */
+  .filter-section { margin-bottom:12px; }
+  .filter-row { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px; }
+  .btn-clear { width:100%; background:none; border:0.5px solid var(--border-s); border-radius:var(--r1); font-size:12px; color:var(--green-600); padding:9px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition:background .15s; }
+  .btn-clear svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:2; }
+  .btn-clear:hover { background:var(--s3); }
+  .fcount { font-size:11px; color:var(--green-600); text-align:center; margin-top:6px; min-height:16px; font-weight:500; }
+
+  /* RECORDS */
+  .rec-list { display:flex; flex-direction:column; gap:7px; }
+  .rec { background:var(--s3); border-radius:var(--r1); padding:12px 14px; border-left:3px solid var(--border); }
+  .rec.nuevo { border-left-color:var(--green-600); }
+  .rec.segunda { border-left-color:var(--amber-600); }
+  .rec-top { display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap; }
+  .bd { display:inline-flex; align-items:center; gap:2px; font-size:10px; padding:2px 7px; border-radius:20px; font-weight:500; white-space:nowrap; }
+  .bd svg { width:10px; height:10px; stroke:currentColor; fill:none; stroke-width:2; }
+  .bd-date { background:var(--blue-100); color:var(--blue-800); }
+  .bd-nuevo { background:var(--green-100); color:var(--green-800); }
+  .bd-segunda { background:var(--amber-100); color:var(--amber-700); }
+  .rec-vals { display:flex; gap:16px; flex-wrap:wrap; }
+  .rv { font-size:12px; color:var(--tm); }
+  .rv span { font-weight:500; color:var(--ts); }
+  .rv span.low { color:var(--red-600); }
+
+  /* EMPTY / SPINNER */
+  .empty { text-align:center; padding:2.5rem 0; color:var(--tm); font-size:13px; }
+  .empty svg { width:32px; height:32px; stroke:var(--green-800); fill:none; stroke-width:1.5; display:block; margin:0 auto 8px; }
+  .spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(99,153,34,.2); border-top-color:var(--green-600); border-radius:50%; animation:spin .7s linear infinite; vertical-align:-3px; margin-right:5px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media(max-width:360px) { .app { padding:12px 10px 32px; } .met-val { font-size:22px; } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="top-icon">
+      <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="3"/><path d="M5 5v14c0 1.657 3.134 3 7 3s7-1.343 7-3V5"/></svg>
+    </div>
+    <div class="top-text">
+      <h1>Control de material</h1>
+      <p>Core · Google Sheets</p>
+    </div>
+    <div class="top-right">
+      <div class="conn-dot" id="cdot"></div>
+      <span class="conn-label" id="clbl">Conectando...</span>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="met">
+      <div class="met-lbl"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="17" width="18" height="4" rx="1"/></svg>Registros</div>
+      <div class="met-val" id="m-total">—</div>
+      <div class="met-sub">en base de datos</div>
+    </div>
+    <div class="met amber">
+      <div class="met-lbl"><svg viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/></svg>Stock total</div>
+      <div class="met-val" id="m-stock">—</div>
+      <div class="met-sub">unidades acumuladas</div>
+    </div>
+    <div class="met green">
+      <div class="met-lbl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>Nuevos</div>
+      <div class="met-val" id="m-nuevo">—</div>
+      <div class="met-sub">estado Nuevo</div>
+    </div>
+    <div class="met red">
+      <div class="met-lbl"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Segunda</div>
+      <div class="met-val" id="m-segunda">—</div>
+      <div class="met-sub">estado SE</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" id="tab-reg" onclick="switchTab('registro')">
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 11v6m-3-3h6"/></svg>
+      Nuevo registro
+    </button>
+    <button class="tab-btn consume-tab" id="tab-con" onclick="switchTab('consumo')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 12H9"/></svg>
+      Consumo
+    </button>
+  </div>
+
+  <!-- CARD REGISTRO -->
+  <div class="card" id="card-registro">
+    <div class="card-head">
+      <div class="head-accent"></div>
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M12 11v6m-3-3h6"/></svg>
+      <span>Nuevo registro</span>
+    </div>
+    <div class="fg">
+      <label>Fecha</label>
+      <input type="text" id="fecha" placeholder="ej. Jun 20" maxlength="10" autocomplete="off">
+    </div>
+    <div class="fr">
+      <div class="fg">
+        <label>Pared (mm)</label>
+        <input type="text" inputmode="decimal" id="pared" placeholder="ej. 4,5" autocomplete="off">
+        <div class="hint"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>Acepta coma o punto</div>
+      </div>
+      <div class="fg">
+        <label>Largo (mm)</label>
+        <input type="text" inputmode="decimal" id="largo" placeholder="ej. 300" autocomplete="off">
+        <div class="hint"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>Acepta coma o punto</div>
+      </div>
+    </div>
+    <div class="fg">
+      <label>Stock actual</label>
+      <input type="text" inputmode="numeric" id="stock" placeholder="ej. 100" autocomplete="off">
+    </div>
+    <div class="fg">
+      <label>Estado</label>
+      <div class="estado-row">
+        <button class="est-btn nuevo" id="btn-nuevo" onclick="setEstado('Nuevo')" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>Nuevo
+        </button>
+        <button class="est-btn segunda" id="btn-segunda" onclick="setEstado('SE')" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>SE
+        </button>
+      </div>
+    </div>
+    <button class="btn-save" id="btn-save" onclick="guardar()">
+      <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Guardar en Google Sheets
+    </button>
+    <div class="toast" id="toast-reg"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span id="t-msg-reg"></span></div>
+  </div>
+
+  <!-- CARD CONSUMO -->
+  <div class="card hidden" id="card-consumo">
+    <div class="card-head amber">
+      <div class="head-accent amber"></div>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 12H9"/></svg>
+      <span>Registrar consumo</span>
+    </div>
+    <div class="fg">
+      <label class="amber">Material a consumir</label>
+      <select id="sel-material" class="amber-sel" onchange="onMaterialChange()">
+        <option value="">— Selecciona un material —</option>
+      </select>
+    </div>
+    <div class="consume-info" id="consume-info">
+      <div class="ci-row">
+        <div class="ci-item">Pared: <span id="ci-pared">—</span></div>
+        <div class="ci-item">Largo: <span id="ci-largo">—</span></div>
+        <div class="ci-item">Estado: <span id="ci-estado">—</span></div>
+      </div>
+      <div class="stock-bar-wrap">
+        <div class="stock-bar-label">
+          <span>Stock disponible</span>
+          <span id="ci-stock-lbl">—</span>
+        </div>
+        <div class="stock-bar"><div class="stock-bar-fill" id="ci-bar" style="width:100%"></div></div>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="amber">Cantidad a descontar</label>
+      <input type="text" inputmode="numeric" id="cant-consumo" placeholder="ej. 10" autocomplete="off" class="af">
+    </div>
+    <button class="btn-save amber" id="btn-consumo" onclick="registrarConsumo()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 12H9"/></svg>
+      Descontar del stock
+    </button>
+    <div class="toast" id="toast-con"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span id="t-msg-con"></span></div>
+  </div>
+
+  <!-- CARD BASE DE DATOS -->
+  <div class="card" id="card-data">
+    <div class="card-head">
+      <div class="head-accent"></div>
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+      <span>Base de datos</span>
+    </div>
+    <div class="filter-section">
+      <div class="filter-row">
+        <div class="fg" style="margin-bottom:0">
+          <label>Pared</label>
+          <select id="f-pared" onchange="renderList()"><option value="">Todas</option></select>
+        </div>
+        <div class="fg" style="margin-bottom:0">
+          <label>Largo</label>
+          <select id="f-largo" onchange="renderList()"><option value="">Todos</option></select>
+        </div>
+      </div>
+      <div class="fg" style="margin-bottom:10px;margin-top:8px">
+        <label>Estado</label>
+        <select id="f-estado" onchange="renderList()">
+          <option value="">Todos</option>
+          <option value="Nuevo">Nuevo</option>
+          <option value="SE">SE</option>
+        </select>
+      </div>
+      <button class="btn-clear" onclick="clearFilters()">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        Limpiar filtros
+      </button>
+      <div class="fcount" id="fcount"></div>
+    </div>
+    <div class="rec-list" id="reclist">
+      <div class="empty">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.657 4.03 3 9 3s9-1.343 9-3V5"/><path d="M3 12c0 1.657 4.03 3 9 3s9-1.343 9-3"/></svg>
+        Cargando datos...
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+const URL_GS = 'https://script.google.com/macros/s/AKfycbyk-2KBT-BqoAVLBONi3v8wlUa8wljJZgv-W4anFzKaweJ4lDUA0VXglZTiA2rwSdp8/exec';
+let records = [];
+let estadoSel = '';
+
+// Normalizar número: reemplaza coma por punto y parsea
+function pn(v) {
+  if (v === undefined || v === null || v === '') return NaN;
+  return parseFloat(String(v).replace(',', '.').trim());
+}
+
+// Formatear número: muestra tal como está, sin inventar unidades
+function fn(v) {
+  const n = pn(v);
+  if (isNaN(n)) return '—';
+  // Si es entero muéstralo sin decimales, si tiene décimas muéstralas
+  return n % 1 === 0 ? n.toString() : n.toString().replace('.', ',');
+}
+
+// --- TABS ---
+function switchTab(tab) {
+  const isReg = tab === 'registro';
+  document.getElementById('tab-reg').classList.toggle('active', isReg);
+  document.getElementById('tab-con').classList.toggle('active', !isReg);
+  document.getElementById('card-registro').classList.toggle('hidden', !isReg);
+  document.getElementById('card-consumo').classList.toggle('hidden', isReg);
+}
+
+// --- ESTADO ---
+function setEstado(v) {
+  estadoSel = v;
+  document.getElementById('btn-nuevo').classList.toggle('active', v === 'Nuevo');
+  document.getElementById('btn-nuevo').setAttribute('aria-pressed', v === 'Nuevo');
+  document.getElementById('btn-segunda').classList.toggle('active', v === 'SE');
+  document.getElementById('btn-segunda').setAttribute('aria-pressed', v === 'SE');
+}
+
+// --- TOAST ---
+const ICONS = {
+  ok: '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>',
+  err: '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+};
+function showToast(id, msg, type = 'ok') {
+  const t = document.getElementById('toast-' + id);
+  t.className = 'toast show ' + type;
+  t.innerHTML = ICONS[type] + `<span>${msg}</span>`;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// --- CONEXION ---
+function setConn(ok) {
+  document.getElementById('cdot').className = 'conn-dot' + (ok ? '' : ' off');
+  document.getElementById('clbl').className = 'conn-label' + (ok ? '' : ' off');
+  document.getElementById('clbl').textContent = ok ? 'Conectado' : 'Sin conexión';
+}
+
+// --- CARGAR ---
+async function loadData() {
+  document.getElementById('reclist').innerHTML = `<div class="empty"><span class="spinner"></span> Cargando datos...</div>`;
+  try {
+    const r = await fetch(URL_GS);
+    const raw = await r.json();
+    records = raw.map(row => ({
+      FECHA:  row['FECHA']  || row['fecha']  || '',
+      PARED:  row['PARED']  || row['pared']  || '',
+      LARGO:  row['LARGO (mm)'] || row['LARGO'] || row['largo'] || '',
+      STOCK:  row['Stock Actual'] !== undefined ? row['Stock Actual'] : (row['stock'] || row['STOCK'] || 0),
+      ESTADO: row['Estado'] || row['estado'] || row['ESTADO'] || ''
+    }));
+    setConn(true);
+    updateMetrics();
+    updateFilters();
+    updateConsumoSelect();
+    renderList();
+  } catch(e) {
+    setConn(false);
+    document.getElementById('reclist').innerHTML = `<div class="empty"><svg viewBox="0 0 24 24"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>Sin conexión — verifica tu red</div>`;
+  }
+}
+
+// --- METRICAS ---
+function updateMetrics() {
+  document.getElementById('m-total').textContent = records.length;
+  document.getElementById('m-stock').textContent = records.reduce((s,r) => s + (pn(r.STOCK) || 0), 0).toLocaleString();
+  document.getElementById('m-nuevo').textContent = records.filter(r => r.ESTADO === 'Nuevo').length;
+  document.getElementById('m-segunda').textContent = records.filter(r => r.ESTADO === 'SE').length;
+}
+
+// --- FILTROS ---
+function updateFilters() {
+  const fp = document.getElementById('f-pared');
+  const fl = document.getElementById('f-largo');
+  const cp = fp.value, cl = fl.value;
+
+  // Valores únicos reales de la data
+  const paredes = [...new Set(records.map(r => String(r.PARED).trim()).filter(v => v))].sort((a,b) => pn(a)-pn(b));
+  const largos  = [...new Set(records.map(r => String(r.LARGO).trim()).filter(v => v))].sort((a,b) => pn(a)-pn(b));
+
+  fp.innerHTML = '<option value="">Todas</option>' + paredes.map(p => `<option value="${p}"${p===cp?' selected':''}>${fn(p)} mm</option>`).join('');
+  fl.innerHTML = '<option value="">Todos</option>'  + largos.map(l  => `<option value="${l}"${l===cl?' selected':''}>${fn(l)} mm</option>`).join('');
+}
+
+function clearFilters() {
+  document.getElementById('f-pared').value = '';
+  document.getElementById('f-largo').value = '';
+  document.getElementById('f-estado').value = '';
+  renderList();
+}
+
+// --- CONSUMO SELECT ---
+function updateConsumoSelect() {
+  const sel = document.getElementById('sel-material');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Selecciona un material —</option>' +
+    records.map((r, i) =>
+      `<option value="${i}"${cur==i?' selected':''}>Pared ${fn(r.PARED)} mm · Largo ${fn(r.LARGO)} mm · ${r.ESTADO}</option>`
+    ).join('');
+  if (cur !== '') onMaterialChange();
+}
+
+function onMaterialChange() {
+  const idx = document.getElementById('sel-material').value;
+  const info = document.getElementById('consume-info');
+  if (idx === '') { info.classList.remove('show'); return; }
+  const r = records[parseInt(idx)];
+  if (!r) { info.classList.remove('show'); return; }
+  const stock = pn(r.STOCK) || 0;
+  document.getElementById('ci-pared').textContent = fn(r.PARED) + ' mm';
+  document.getElementById('ci-largo').textContent = fn(r.LARGO) + ' mm';
+  document.getElementById('ci-estado').textContent = r.ESTADO;
+  document.getElementById('ci-stock-lbl').textContent = stock.toLocaleString() + ' uds';
+  document.getElementById('ci-bar').style.width = '100%';
+  info.classList.add('show');
+}
+
+// --- RENDER LISTA ---
+function renderList() {
+  const fp = document.getElementById('f-pared').value;
+  const fl = document.getElementById('f-largo').value;
+  const fe = document.getElementById('f-estado').value;
+
+  let filtered = [...records].reverse();
+  if (fp) filtered = filtered.filter(r => String(r.PARED).trim() === fp);
+  if (fl) filtered = filtered.filter(r => String(r.LARGO).trim() === fl);
+  if (fe) filtered = filtered.filter(r => r.ESTADO === fe);
+
+  const active = fp || fl || fe;
+  document.getElementById('fcount').textContent = active ? `Mostrando ${filtered.length} de ${records.length} registros` : '';
+
+  const list = document.getElementById('reclist');
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></svg>${records.length ? 'Sin resultados para ese filtro' : 'Sin registros — ingresa el primero'}</div>`;
+    return;
+  }
+
+  const ICAL = `<svg viewBox="0 0 24 24" style="width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+
+  list.innerHTML = filtered.map(r => {
+    const eClass = r.ESTADO === 'Nuevo' ? 'nuevo' : 'segunda';
+    const eBadge = r.ESTADO === 'Nuevo' ? 'bd-nuevo' : 'bd-segunda';
+    const stock  = pn(r.STOCK) || 0;
+    const lowCls = stock <= 5 ? ' low' : '';
+    return `<div class="rec ${eClass}">
+      <div class="rec-top">
+        <span class="bd bd-date">${ICAL} ${r.FECHA || '—'}</span>
+        <span class="bd ${eBadge}">${r.ESTADO}</span>
+      </div>
+      <div class="rec-vals">
+        <div class="rv">Pared <span>${fn(r.PARED)} mm</span></div>
+        <div class="rv">Largo <span>${fn(r.LARGO)} mm</span></div>
+        <div class="rv">Stock <span class="${lowCls}">${stock.toLocaleString()}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// --- GUARDAR ---
+async function guardar() {
+  const fecha  = document.getElementById('fecha').value.trim();
+  const pared  = pn(document.getElementById('pared').value);
+  const largo  = pn(document.getElementById('largo').value);
+  const stock  = pn(document.getElementById('stock').value);
+  if (!fecha)                    { showToast('reg','Ingresa la fecha','err'); return; }
+  if (isNaN(pared)||pared<=0)    { showToast('reg','Ingresa la pared (ej. 4,5)','err'); return; }
+  if (isNaN(largo)||largo<=0)    { showToast('reg','Ingresa el largo (ej. 300)','err'); return; }
+  if (isNaN(stock)||stock<0)     { showToast('reg','Ingresa el stock','err'); return; }
+  if (!estadoSel)                { showToast('reg','Selecciona el estado','err'); return; }
+
+  const btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Guardando...';
+  try {
+    await fetch(URL_GS, { method:'POST', body: JSON.stringify({ action:'add', FECHA:fecha, PARED:pared, 'LARGO (mm)':largo, 'Stock Actual':stock, Estado:estadoSel }) });
+    document.getElementById('fecha').value = '';
+    document.getElementById('pared').value = '';
+    document.getElementById('largo').value = '';
+    document.getElementById('stock').value = '';
+    setEstado('');
+    showToast('reg','Guardado en Google Sheets');
+    await loadData();
+  } catch(e) { showToast('reg','Error al guardar — verifica tu conexión','err'); }
+  btn.disabled = false;
+  btn.innerHTML = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Guardar en Google Sheets';
+}
+
+// --- CONSUMO ---
+async function registrarConsumo() {
+  const idx  = document.getElementById('sel-material').value;
+  if (idx === '') { showToast('con','Selecciona un material','err'); return; }
+  const r    = records[parseInt(idx)];
+  const cant = pn(document.getElementById('cant-consumo').value);
+  if (isNaN(cant)||cant<=0) { showToast('con','Ingresa una cantidad válida','err'); return; }
+  const stockActual = pn(r.STOCK) || 0;
+  if (cant > stockActual) { showToast('con',`Stock insuficiente — disponible: ${stockActual}`,'warn'); return; }
+
+  const btn = document.getElementById('btn-consumo');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Descontando...';
+  try {
+    await fetch(URL_GS, { method:'POST', body: JSON.stringify({ action:'consume', PARED:r.PARED, 'LARGO (mm)':r.LARGO, cantidad:cant }) });
+    document.getElementById('cant-consumo').value = '';
+    document.getElementById('sel-material').value = '';
+    document.getElementById('consume-info').classList.remove('show');
+    showToast('con',`Descontado — nuevo stock: ${stockActual - cant}`);
+    await loadData();
+  } catch(e) { showToast('con','Error al registrar consumo','err'); }
+  btn.disabled = false;
+  btn.innerHTML = '<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2"><circle cx="12" cy="12" r="9"/><path d="M15 12H9"/></svg> Descontar del stock';
+}
+
+// Enter en inputs
+document.querySelectorAll('input').forEach(inp => {
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      document.getElementById('card-consumo').classList.contains('hidden') ? guardar() : registrarConsumo();
+    }
+  });
+});
+
+loadData();
+</script>
+</body>
+</html>
